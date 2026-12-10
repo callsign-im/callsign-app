@@ -1,14 +1,17 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
+import { track } from "@/lib/analytics";
 import { api, type InvitationPreview } from "@/lib/api";
-import { rememberPendingHandle } from "@/lib/pending-handle";
-import { rememberReturnPath } from "@/lib/return-path";
+import { listenForSignIn } from "@/lib/auth-channel";
+import { rememberPendingHandle, takePendingHandle } from "@/lib/pending-handle";
+import { isLocalPath, rememberReturnPath, takeReturnPath } from "@/lib/return-path";
 import { site } from "@/lib/site";
 import { Button, ErrorNote, Field, Input } from "../ui";
 
 export function LoginForm() {
+  const router = useRouter();
   const params = useSearchParams();
   const claim = params.get("handle")?.replace(/^@/, "").toLowerCase();
   const next = params.get("next");
@@ -27,6 +30,47 @@ export function LoginForm() {
   const [sending, setSending] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
+
+  // Where to go once signed in, from this window: what verify-login would have picked.
+  const target =
+    next && isLocalPath(next)
+      ? next
+      : claim
+        ? `/dashboard?claim=${encodeURIComponent(claim)}`
+        : "/dashboard";
+
+  // The link may be opened in another tab of this browser: carry on here when it is.
+  useEffect(() => {
+    if (!sentTo) return;
+    return listenForSignIn(() => {
+      takeReturnPath();
+      takePendingHandle();
+      router.replace(target);
+    }, connecting);
+  }, [sentTo, connecting, router, target]);
+
+  async function submitCode(event: FormEvent) {
+    event.preventDefault();
+    if (!sentTo) return;
+    setVerifying(true);
+    setCodeError(null);
+    try {
+      const { created } = await api<{ created: boolean }>("/v1/auth/verify-code", {
+        method: "POST",
+        body: { email: sentTo, code },
+      });
+      track(created ? "sign_up" : "login", { method: "email_code" });
+      takeReturnPath();
+      takePendingHandle();
+      router.replace(target);
+    } catch (err) {
+      setCodeError(err instanceof Error ? err.message : "Something went wrong.");
+      setVerifying(false);
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -49,8 +93,33 @@ export function LoginForm() {
       <div className="animate-fade-up">
         <h1 className="text-2xl font-semibold tracking-tight text-white">Check your inbox</h1>
         <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-          We sent a sign-in link to <span className="text-white">{sentTo}</span>. It expires in 15
-          minutes.
+          We sent a sign-in code and a link to <span className="text-white">{sentTo}</span>. Both
+          expire in 15 minutes.
+        </p>
+        <form onSubmit={submitCode} className="mt-8 flex flex-col gap-4">
+          <Field label="Code from the email">
+            <Input
+              required
+              autoFocus
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="[0-9 ]*"
+              maxLength={7}
+              placeholder="123456"
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/[^\d ]/g, ""))}
+              className="font-mono tracking-[0.3em]"
+            />
+          </Field>
+          {codeError && <ErrorNote>{codeError}</ErrorNote>}
+          <Button type="submit" loading={verifying} className="w-full">
+            {connecting ? "Continue connecting" : "Sign in"}
+          </Button>
+        </form>
+        <p className="mt-6 text-xs leading-relaxed text-zinc-500">
+          {connecting
+            ? "Enter the code here to finish connecting your app. The link in the email signs in whichever browser opens it, which may not be this window."
+            : "Or open the link in the email to sign in in that browser."}
         </p>
         {site.mailpitUrl && (
           <p className="mt-6 text-xs text-zinc-500">
@@ -63,7 +132,11 @@ export function LoginForm() {
         )}
         <button
           type="button"
-          onClick={() => setSentTo(null)}
+          onClick={() => {
+            setSentTo(null);
+            setCode("");
+            setCodeError(null);
+          }}
           className="mt-8 text-sm text-zinc-400 transition hover:text-white"
         >
           Use a different email
@@ -99,7 +172,7 @@ export function LoginForm() {
         {claim
           ? "Sign in with your email to register the handle. No password needed."
           : connecting
-            ? "We'll email you a link. Open it in this browser and you'll come back here to approve the connection."
+            ? "We'll email you a code. Enter it here and you'll come back to approve the connection."
             : "We'll email you a link to sign in. No password needed."}
       </p>
       <div className="mt-8 flex flex-col gap-4">
@@ -116,7 +189,7 @@ export function LoginForm() {
         </Field>
         {error && <ErrorNote>{error}</ErrorNote>}
         <Button type="submit" loading={sending} className="w-full">
-          Send sign-in link
+          {connecting ? "Send sign-in code" : "Send sign-in link"}
         </Button>
       </div>
     </form>
