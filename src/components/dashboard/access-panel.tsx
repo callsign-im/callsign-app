@@ -28,7 +28,12 @@ const ACCESS_EVENTS = new Set(["agent.manager.added", "agent.manager.removed", "
  */
 export function AccessPanel({ agent }: { agent: OwnedAgent }) {
   const accessPath = agentPath(agent.handle, "/managers");
-  const { data, mutate } = useApi<Access>(accessPath);
+  const { data: raw, mutate } = useApi<Partial<Access>>(accessPath);
+  // A server from before `manages` existed answers with managers only.
+  const data: Access | undefined = raw && {
+    managers: raw.managers ?? [],
+    manages: raw.manages ?? [],
+  };
   const { data: owned } = useApi<{ agents: OwnedAgent[] }>("/v1/agents");
 
   useLiveEvents((event) => {
