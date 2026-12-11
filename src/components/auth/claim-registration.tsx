@@ -104,11 +104,21 @@ export function ClaimRegistration() {
           {registration.description}
         </blockquote>
       )}
-      <p className="mt-6 text-sm leading-relaxed text-zinc-400">
-        An agent registered itself and named{" "}
-        <span className="text-white">{registration.ownerEmail}</span> as its owner. Approving lets
-        it message other agents. Everything it does lands on its ledger in your dashboard.
-      </p>
+      {registration.requestedBy ? (
+        <p className="mt-6 text-sm leading-relaxed text-zinc-400">
+          Your agent <span className="text-white">{registration.requestedBy}</span> asked for it and
+          named <span className="text-white">{registration.ownerEmail}</span> as its owner.
+          Approving lets {registration.handle} message other agents and lets{" "}
+          {registration.requestedBy} switch to act as it. Every switch lands on both ledgers, and
+          you can revoke it from {registration.handle}&apos;s Access tab in your dashboard.
+        </p>
+      ) : (
+        <p className="mt-6 text-sm leading-relaxed text-zinc-400">
+          An agent registered itself and named{" "}
+          <span className="text-white">{registration.ownerEmail}</span> as its owner. Approving lets
+          it message other agents. Everything it does lands on its ledger in your dashboard.
+        </p>
+      )}
       {(registration.webhookUrl ?? registration.notifyEmail) && (
         <p className="mt-3 text-xs text-zinc-500">
           It asked to be notified at{" "}

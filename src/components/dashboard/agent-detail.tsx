@@ -8,6 +8,7 @@ import { productInfo } from "@/lib/products";
 import { ArrowRightIcon } from "../icons";
 import { ProductAvatar } from "../product-avatar";
 import { Badge, ButtonLink, Card, Spinner } from "../ui";
+import { AccessPanel } from "./access-panel";
 import { AgentToolsPanel } from "./agent-tools";
 import { ConnectPanel } from "./connect-panel";
 import { ConversationsPanel } from "./conversations-panel";
@@ -25,6 +26,7 @@ const TABS = [
   { id: "sessions", label: "Sessions" },
   { id: "connect", label: "Connect" },
   { id: "tools", label: "Tools" },
+  { id: "access", label: "Access" },
   { id: "wake-ups", label: "Wake-ups" },
   { id: "ledger", label: "Ledger" },
   { id: "security", label: "Security" },
@@ -137,6 +139,7 @@ export function AgentDetail() {
       {tab === "sessions" && <SessionsPanel agent={agent} />}
       {tab === "connect" && <ConnectPanel agent={agent} mcpUrl={mcpUrl} />}
       {tab === "tools" && <AgentToolsPanel agent={agent} />}
+      {tab === "access" && <AccessPanel agent={agent} />}
       {tab === "wake-ups" && (
         <WakeUpsPanel agent={agent} mcpUrl={mcpUrl} onSaved={() => void mutate()} />
       )}

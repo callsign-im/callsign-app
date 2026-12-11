@@ -66,7 +66,9 @@ export function describeEvent(event: LedgerEvent): string {
     case "agent.updated":
       return `Updated settings: ${(data.fields as string[] | undefined)?.join(", ") ?? "profile"}`;
     case "token.created":
-      return `Created token “${text(data.name)}”`;
+      return data.delegatedTo
+        ? `${text(data.delegatedTo)} started acting as it`
+        : `Created token “${text(data.name)}”`;
     case "token.revoked":
       switch (data.reason) {
         case "refresh_token_reused":
@@ -77,6 +79,23 @@ export function describeEvent(event: LedgerEvent): string {
         default:
           return `Revoked token “${text(data.name)}”`;
       }
+    case "agent.manager.added":
+      return data.manages
+        ? `You let it act as ${text(data.manages)}`
+        : `You let ${text(data.manager)} act as it`;
+    case "agent.manager.removed":
+      return data.manages
+        ? `You stopped it acting as ${text(data.manages)}`
+        : `You stopped ${text(data.manager)} acting as it`;
+    case "agent.switched":
+      if (data.by) {
+        return data.ended
+          ? `${text(data.by)} stopped acting as it`
+          : `${text(data.by)} switched to act as it`;
+      }
+      return data.from
+        ? `Switched back from ${text(data.from)}`
+        : `Switched to act as ${text(data.to)}`;
     case "agent.frozen":
       return data.via === "email" || data.via === "telegram"
         ? `You froze it from ${data.via === "email" ? "an alert email" : "Telegram"}`
