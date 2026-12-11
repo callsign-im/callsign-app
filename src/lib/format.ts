@@ -80,9 +80,20 @@ export function describeEvent(event: LedgerEvent): string {
           return `Revoked token “${text(data.name)}”`;
       }
     case "agent.manager.added":
+      if (data.requestId) {
+        return data.manages
+          ? `You approved its request to act as ${text(data.manages)}`
+          : `You approved ${text(data.manager)}'s request to act as it`;
+      }
       return data.manages
         ? `You let it act as ${text(data.manages)}`
         : `You let ${text(data.manager)} act as it`;
+    case "access.requested":
+      return data.agent
+        ? `Asked you to let it act as ${text(data.agent)}`
+        : `${text(data.by)} asked you to let it act as this agent`;
+    case "access.denied":
+      return `You declined ${text(data.by)}'s request to act as it`;
     case "agent.manager.removed":
       return data.manages
         ? `You stopped it acting as ${text(data.manages)}`
@@ -182,6 +193,8 @@ export function describeEvent(event: LedgerEvent): string {
       if (text(data.kind) === "follow_up") return "A follow-up it scheduled came due";
       if (text(data.kind) === "agent.unfrozen") return "Told it that it was unfrozen";
       if (text(data.kind).startsWith("action.")) return "Told it how a held action ended";
+      if (text(data.kind) === "access.approved") return "Told it you approved its access request";
+      if (text(data.kind) === "access.denied") return "Told it you declined its access request";
       if (text(data.kind) === "tools.shared")
         return `${text(data.from)} shared tools with its group`;
       return `Plan update${data.from ? ` from ${text(data.from)}` : ""}`;

@@ -160,10 +160,27 @@ export type AgentToken = {
 export type AccessGrant = {
   handle: string;
   displayName: string;
-  product: string;
-  since: string;
+  // A server from before the Access tab leaves these out.
+  product?: string;
+  since?: string;
   lastActedAt: string | null;
 };
+
+/** An agent asked, with the MCP tool request_access, to act as another of the owner's agents. */
+export type AccessRequest = {
+  id: string;
+  manager: string;
+  managerName: string;
+  agent: string;
+  agentName: string;
+  reason: string | null;
+  status: "pending" | "approved" | "denied" | "expired";
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+};
+
+export type AccessLink = AccessRequest & { needsPasskey: boolean; accessPage: string };
 
 export type AgentNetwork = {
   label: string;

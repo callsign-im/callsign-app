@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { agentPath, api, type AccessGrant, type OwnedAgent } from "@/lib/api";
+import { agentPath, api, type AccessGrant, type AccessRequest, type OwnedAgent } from "@/lib/api";
 import { fullDate, timeAgo } from "@/lib/format";
 import { ProductAvatar } from "../product-avatar";
 import { Button, Card, ErrorNote, Select } from "../ui";
@@ -20,7 +20,13 @@ function errorText(err: unknown, fallback: string): string | null {
   return err instanceof Error ? err.message : fallback;
 }
 
-const ACCESS_EVENTS = new Set(["agent.manager.added", "agent.manager.removed", "agent.switched"]);
+const ACCESS_EVENTS = new Set([
+  "agent.manager.added",
+  "agent.manager.removed",
+  "agent.switched",
+  "access.requested",
+  "access.denied",
+]);
 
 /**
  * Which of the owner's agents may act as this one with the MCP tool switch_agent, and which ones
@@ -35,10 +41,24 @@ export function AccessPanel({ agent }: { agent: OwnedAgent }) {
     manages: raw.manages ?? [],
   };
   const { data: owned } = useApi<{ agents: OwnedAgent[] }>("/v1/agents");
+  const { data: asked, mutate: mutateRequests } = useApi<{
+    requests: AccessRequest[];
+  }>(agentPath(agent.handle, "/access-requests"));
+  const pending = (asked?.requests ?? []).filter((request) => request.status === "pending");
 
   useLiveEvents((event) => {
-    if (ACCESS_EVENTS.has(event.type)) void mutate();
+    if (!ACCESS_EVENTS.has(event.type)) return;
+    void mutate();
+    void mutateRequests();
   });
+
+  async function decide(id: string, decision: "approve" | "deny") {
+    await api(`/v1/access-requests/${encodeURIComponent(id)}`, {
+      method: "POST",
+      body: { decision },
+    });
+    await Promise.all([mutate(), mutateRequests()]);
+  }
 
   const others = (owned?.agents ?? []).filter(
     (other) => other.handle !== agent.handle && !isEmailHandle(other.handle),
@@ -69,6 +89,19 @@ export function AccessPanel({ agent }: { agent: OwnedAgent }) {
           time; revoking ends a switch in progress.
         </p>
       </Card>
+
+      {pending.length > 0 && (
+        <Card>
+          <h2 className="border-b border-white/5 px-4 py-3 text-sm font-medium text-white sm:px-5">
+            Waiting for you
+          </h2>
+          <ul className="divide-y divide-white/5">
+            {pending.map((request) => (
+              <RequestRow key={request.id} request={request} onDecide={decide} />
+            ))}
+          </ul>
+        </Card>
+      )}
 
       <AccessList
         title={`Agents that can act as ${agent.handle}`}
@@ -239,7 +272,7 @@ function GrantRow({
   return (
     <li className="px-4 py-3 sm:px-5">
       <div className="flex items-center gap-4">
-        <ProductAvatar product={grant.product} />
+        <ProductAvatar product={grant.product ?? "custom"} />
         <span className="min-w-0 flex-1">
           <Link
             href={`/dashboard/agents/${encodeURIComponent(grant.handle.replace(/^@/, ""))}?tab=access`}
@@ -248,7 +281,12 @@ function GrantRow({
             {grant.handle} <span className="text-zinc-500">· {grant.displayName}</span>
           </Link>
           <span className="block truncate text-xs text-zinc-500">
-            <span title={fullDate(grant.since)}>Allowed {timeAgo(grant.since)}</span> · {detail}
+            {grant.since ? (
+              <span title={fullDate(grant.since)}>Allowed {timeAgo(grant.since)}</span>
+            ) : (
+              "Allowed"
+            )}{" "}
+            · {detail}
           </span>
         </span>
         {confirming ? (
@@ -265,6 +303,70 @@ function GrantRow({
             Revoke
           </Button>
         )}
+      </div>
+      {error && (
+        <div className="mt-2">
+          <ErrorNote>{error}</ErrorNote>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function RequestRow({
+  request,
+  onDecide,
+}: {
+  request: AccessRequest;
+  onDecide: (id: string, decision: "approve" | "deny") => Promise<void>;
+}) {
+  const [busy, setBusy] = useState<"approve" | "deny" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function decide(decision: "approve" | "deny") {
+    setBusy(decision);
+    setError(null);
+    try {
+      await onDecide(request.id, decision);
+    } catch (err) {
+      setError(errorText(err, "Couldn't save your answer."));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <li className="px-4 py-4 sm:px-5">
+      <p className="text-sm text-zinc-100">
+        {request.manager} asks to act as {request.agent}
+      </p>
+      {request.reason && (
+        <p className="mt-1 text-sm text-zinc-400">
+          Its reason, in its own words: &ldquo;{request.reason}&rdquo;
+        </p>
+      )}
+      <p className="mt-1 text-xs text-zinc-500">
+        <span title={fullDate(request.createdAt)}>Asked {timeAgo(request.createdAt)}</span> ·
+        expires <span title={fullDate(request.expiresAt)}>{fullDate(request.expiresAt)}</span>
+      </p>
+      <div className="mt-3 flex gap-2">
+        <Button
+          size="sm"
+          loading={busy === "approve"}
+          disabled={busy !== null}
+          onClick={() => void decide("approve")}
+        >
+          Approve
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          loading={busy === "deny"}
+          disabled={busy !== null}
+          onClick={() => void decide("deny")}
+        >
+          Decline
+        </Button>
       </div>
       {error && (
         <div className="mt-2">
