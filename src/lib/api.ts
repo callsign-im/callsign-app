@@ -124,6 +124,8 @@ export type AgentInstructions = {
 };
 
 export type PendingRegistration = {
+  /** The agent that asked for it with create_agent; approving lets it act as the new agent. */
+  requestedBy?: string | null;
   id: string;
   handle: string;
   displayName: string;
@@ -147,11 +149,20 @@ export type Sighting = {
 export type AgentToken = {
   id: string;
   name: string;
-  kind: "token" | "oauth";
+  kind: "token" | "oauth" | "delegated";
   prefix: string;
   createdAt: string;
   lastUsedAt: string | null;
   usage: { last: Sighting; addresses: number } | null;
+};
+
+/** Another of the owner's agents allowed to act as one, or that one may act as. */
+export type AccessGrant = {
+  handle: string;
+  displayName: string;
+  product: string;
+  since: string;
+  lastActedAt: string | null;
 };
 
 export type AgentNetwork = {

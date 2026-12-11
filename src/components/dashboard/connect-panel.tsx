@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import {
   agentPath,
@@ -153,7 +154,21 @@ function TokenRow({
           <span className="flex items-center gap-2">
             <span className="truncate text-sm text-zinc-100">{token.name}</span>
             {token.kind === "oauth" && <Badge>Signed in</Badge>}
+            {token.kind === "delegated" && <Badge>Switched in</Badge>}
           </span>
+          {token.kind === "delegated" && (
+            <span className="block text-xs text-zinc-500">
+              Another of your agents acting as {handle}. Revoking ends this switch; to stop it
+              switching again, use the{" "}
+              <Link
+                href={`/dashboard/agents/${encodeURIComponent(handle.replace(/^@/, ""))}?tab=access`}
+                className="text-zinc-300 underline underline-offset-4"
+              >
+                Access tab
+              </Link>
+              .
+            </span>
+          )}
           {token.kind === "token" && (
             <span className="font-mono text-xs text-zinc-500">{token.prefix}…</span>
           )}

@@ -49,6 +49,8 @@ function PendingRow({
           </span>
           <span className="block truncate text-xs text-zinc-500">
             {productInfo(registration.product).label} · requested {timeAgo(registration.createdAt)}
+            {registration.requestedBy &&
+              ` by ${registration.requestedBy}, who can act as it once you approve`}
           </span>
           {registration.description && (
             <span className="mt-1 block text-sm text-zinc-400">{registration.description}</span>
